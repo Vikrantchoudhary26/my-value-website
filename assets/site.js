@@ -3,10 +3,10 @@
    Everything is driven by window.MYVALUE_CONFIG (assets/config.js).
 
    Markup hooks:
-     [data-announce]        top bar: waitlist progress (prelaunch) / app banner (live)
-     [data-wl]              waitlist block; holds a static <form data-waitlist> that
-                            also works without JS (posts to /api/waitlist)
-     a[data-cta]            primary CTA links; prelaunch → #waitlist, live → store
+     [data-announce]        top bar: "MyValue is on the App Store" (live)
+     [data-wl]              download block; holds a static App Store badge (works
+                            without JS), upgraded to badge / QR code per device
+     a[data-cta]            primary CTA links; on iPhone they go straight to the store
      [data-beta-count]      filled with config.betaTesters (hidden when 0)
      [data-pchart]          interactive portfolio chart
      form[data-contact]     contact / support form
@@ -130,7 +130,7 @@
   function renderAnnounce(stats) {
     var host = $('[data-announce]'), bar = host && $('.wrap', host);
     if (!bar) return;
-    var target = $('#waitlist') ? '#waitlist' : '/#waitlist';
+    var target = $('#download') ? '#download' : '/#download';
     if (LIVE) {
       var href = isIOS ? storeUrl() : target;
       bar.innerHTML = '<span>MyValue is on the App Store.</span> <a href="' + esc(href) + '" data-track="' + (isIOS ? 'badge_click_ios' : 'announce_click') + '">Get the app →</a>';
@@ -155,9 +155,9 @@
 
   /* ---------------- CTA routing ---------------- */
   function routeCtas() {
-    var hasSlot = !!$('#waitlist');
+    var hasSlot = !!$('#download');
     $$('a[data-cta]').forEach(function (a) {
-      if (!hasSlot && a.getAttribute('href') === '#waitlist') a.setAttribute('href', '/#waitlist');
+      if (!hasSlot && a.getAttribute('href') === '#download') a.setAttribute('href', '/#download');
       if (!LIVE) return;
       // Pre-launch labels say "Join the waitlist"; live mode restores the product label.
       if (a.getAttribute('data-live-label')) a.textContent = a.getAttribute('data-live-label');
@@ -359,32 +359,26 @@
 
   function badgeHtml(loc) {
     var inner = cfg.appStoreBadgeSrc
-      ? '<img src="' + esc(cfg.appStoreBadgeSrc) + '" alt="Download on the App Store" height="48">'
+      ? '<img src="' + esc(cfg.appStoreBadgeSrc) + '" alt="Download on the App Store" width="150" height="50">'
       : '<span><small>Download on the</small>App Store</span>';
     return '<a class="store-badge' + (cfg.appStoreBadgeSrc ? ' img' : '') + '" href="' + esc(storeUrl()) + '" data-track="badge_click_ios" data-loc="' + esc(loc) + '">' + inner + '</a>';
   }
 
-  function sendLinkForm(id) {
-    return '<form class="wl-form" data-sendlink novalidate>' +
-      '<label class="sr-only" for="' + id + '">Email address</label>' +
-      '<input id="' + id + '" type="email" name="email" autocomplete="email" required placeholder="you@example.com">' +
-      '<input type="text" name="company" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<button class="btn btn-primary" type="submit">Email me the link</button></form>' +
-      '<p class="wl-msg" role="status" aria-live="polite"></p>';
-  }
-
+  // iPhone: App Store badge. Desktop: QR code to scan with an iPhone, plus the badge
+  // (opens the App Store web page). Android: the app is iPhone-only, so say so and
+  // still offer the badge for anyone with an iPhone to hand.
   function renderLive() {
     wlBlocks().forEach(function (block, i) {
       var loc = block.getAttribute('data-source') || 'block' + i;
       if (isIOS) {
         block.innerHTML = '<div class="store-cta">' + badgeHtml(loc) + '</div>';
+      } else if (isAndroid && cfg.playStoreUrl) {
+        block.innerHTML = '<div class="store-cta"><a class="store-badge img" href="' + esc(cfg.playStoreUrl) + '" data-track="badge_click_android" data-loc="' + esc(loc) + '"><img src="' + esc(cfg.playStoreBadgeSrc || 'assets/badges/google-play.png') + '" alt="Get it on Google Play" height="52"></a></div>';
       } else if (isAndroid) {
-        block.innerHTML = cfg.playStoreUrl
-          ? '<div class="store-cta"><a class="store-badge img" href="' + esc(cfg.playStoreUrl) + '" data-track="badge_click_android" data-loc="' + esc(loc) + '"><img src="' + esc(cfg.playStoreBadgeSrc || 'assets/badges/google-play.png') + '" alt="Get it on Google Play" height="52"></a></div>'
-          : '<div class="store-cta"><div class="store-side"><p class="store-note">MyValue is iPhone-only for now. Send the link to your iPhone:</p>' + sendLinkForm('sl-' + i) + '</div></div>';
+        block.innerHTML = '<div class="store-cta"><div class="store-side"><p class="store-note">MyValue is available for iPhone on the App Store.</p>' + badgeHtml(loc) + '</div></div>';
       } else {
         block.innerHTML = '<div class="store-cta"><div class="qr" data-qr aria-label="QR code linking to MyValue on the App Store" role="img"></div>' +
-          '<div class="store-side"><p class="store-note">Scan with your iPhone camera to download — or get the link by email.</p>' + sendLinkForm('sl-' + i) + '</div></div>';
+          '<div class="store-side"><p class="store-note">Scan with your iPhone camera to download MyValue, or open it on the App Store.</p>' + badgeHtml(loc) + '</div></div>';
       }
     });
 
@@ -407,26 +401,6 @@
         qrs.forEach(function (el) { io.observe(el); });
       }
     }
-
-    $$('form[data-sendlink]').forEach(function (form) {
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var msg = form.nextElementSibling;
-        var btn = $('button', form);
-        var email = $('input[type=email]', form).value.trim();
-        msg.className = 'wl-msg';
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.className = 'wl-msg err'; msg.textContent = ERRORS.invalid_email; return; }
-        btn.disabled = true;
-        fetch(API + '/send-link', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email, company: $('input[name=company]', form).value })
-        }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
-          btn.disabled = false;
-          if (d.ok) { track('sendlink_submit'); msg.textContent = 'Sent. Open the email on your iPhone.'; form.reset(); }
-          else { msg.className = 'wl-msg err'; msg.textContent = d.error === 'rate_limited' ? ERRORS.rate_limited : "We couldn't send that just now. Try scanning the QR code instead."; }
-        }).catch(function () { btn.disabled = false; msg.className = 'wl-msg err'; msg.textContent = "We couldn't send that just now. Try scanning the QR code instead."; });
-      });
-    });
 
     smartBanner();
   }

@@ -11,7 +11,7 @@
    URL to see the other mode without changing this file.
    ========================================================== */
 window.MYVALUE_CONFIG = {
-  mode: 'prelaunch',
+  mode: 'live',
 
   // Waitlist progress bar: "X of the first 1,000 founding members".
   waitlistGoal: 1000,
@@ -27,10 +27,10 @@ window.MYVALUE_CONFIG = {
   // Store links. The hero's App Store / Google Play badges become live links as soon
   // as these are filled in (works in either mode); until then they show "coming soon".
   // Paste the plain store URL — referral/campaign params can be included.
-  appStoreUrl: '',          // e.g. 'https://apps.apple.com/app/myvalue/id6470000000'
-  playStoreUrl: '',         // e.g. 'https://play.google.com/store/apps/details?id=app.myvalue'
+  appStoreUrl: 'https://apps.apple.com/us/app/my-value/id6796742420',
+  playStoreUrl: '',         // the app is iPhone-only; leave empty until an Android app exists
   appStoreBadgeSrc: 'assets/badges/app-store.svg',   // official Apple badge
-  playStoreBadgeSrc: 'assets/badges/google-play.png', // official Google badge
+  playStoreBadgeSrc: '',    // if an Android app ships: add Google's official badge to assets/badges/ and set both
   appleProviderToken: '',   // App Store Connect → App Analytics → Campaigns → "pt"
   // utm_source → Custom Product Page id (ppid). Unknown sources use the default page.
   customProductPages: {

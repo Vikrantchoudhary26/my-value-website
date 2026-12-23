@@ -34,8 +34,14 @@ To preview either mode without changing anything, add `?preview=live` or `?previ
 4. Set the `APP_STORE_URL` env var (used by `/api/send-link`).
 5. Send the launch email to confirmed waitlist members who haven't unsubscribed (`wl:u:*` where `confirmed=1` and `unsub` is not set).
 
-## Store badges (hero)
-The hero shows the official App Store and Google Play badges under the waitlist form. To make them links, paste the store URLs (referral or campaign links are fine) into `appStoreUrl` and `playStoreUrl` in `assets/config.js`. Until both are set, the badges aren't clickable and a "Coming soon" line shows underneath. Badge artwork comes from Apple and Google (`assets/badges/`); don't recolour or redraw it.
+## App Store (live since December 2026)
+The site is in **live mode** (`mode: 'live'` in `assets/config.js`). The app is iPhone-only, at
+https://apps.apple.com/us/app/my-value/id6796742420 (app ID `6796742420`).
+- Every former waitlist slot (`[data-wl]`) contains a static official App Store badge in the HTML. `site.js` then upgrades it per device: on iPhone, the badge; on desktop, a QR code plus the badge; on Android, a "for iPhone" note plus the badge.
+- Safari shows Apple's Smart App Banner from `<meta name="apple-itunes-app" content="app-id=6796742420">` in every page. Other mobile browsers on iPhone get the fallback banner from `site.js`.
+- App Store links get campaign tokens (`ct=` from the visitor's `utm_campaign`/`utm_source`), so installs show up by source in App Store Connect analytics. Set `appleProviderToken` in config to complete that.
+- The waitlist is switched off: LaunchList is removed from every page and from the Content-Security-Policy. The old engine in `api/` is unused.
+- If an Android app ships, set `playStoreUrl` and `playStoreBadgeSrc` in config, and update the Support FAQ and the structured data's `operatingSystem`.
 
 ## Domain, SEO and security
 - **One host:** `https://www.getmyvalue.app`. The apex 308-redirects there, so canonicals, `og:url`, `og:image`, the sitemap and JSON-LD all use `www`. Don't reintroduce apex URLs; a canonical that redirects is a mixed signal to Google.
@@ -49,17 +55,9 @@ The hero shows the official App Store and Google Play badges under the waitlist 
 ## Private-beta count
 The "In private beta with N collectors" lines load N from `GET /api/waitlist`. Set it in the Upstash console with `SET site:beta_testers 42`, which takes effect within a minute and needs no deploy. `BETA_TESTERS` in the environment also works as a fallback. With no value set, the lines stay hidden, so a stale number never shows.
 
-## Waitlist (LaunchList)
-Every "Join the waitlist" form is the LaunchList embed (`frm_nqkpffdnjhf4`): `<div data-launchlist-form="…">` inside each `[data-wl]` block, plus `embed.getlaunchlist.com/v1/embed.js` in the `<head>` of pages that have a form. Signups, confirmation emails, referrals and queue positions are all handled in the LaunchList dashboard, and the form's fields and copy are edited there too.
+## Waitlist engine (`api/`), retired
+Not used by any page since the App Store launch; kept for reference.
 
-- `site.js` injects a small stylesheet into each form's shadow root. It hides the visual "Email" label (the input keeps `aria-label`), left-aligns the form in the hero, and turns the button white on dark bands. Everything else comes from the LaunchList theme.
-- Submissions are tracked as `waitlist_submit` with `provider: "launchlist"`.
-- In live mode, the form slots are still replaced by the App Store CTA / QR code.
-- The top-bar progress bar reads its count from our own `/api/waitlist`, so it stays hidden while signups go to LaunchList.
-
-The self-hosted engine below is kept in `api/` but no page uses it for signups. `GET /api/waitlist` still serves the beta count.
-
-## Waitlist engine (`api/`)
 
 - `POST /api/waitlist` takes an email. The response includes the queue position and a unique referral link, and the person gets a double opt-in email. The endpoint also accepts a plain form post, so signup still works without JS.
 - `GET /api/confirm?token=` confirms the address. Only at that point does the referrer move up `REFERRAL_BOOST` places, so fake emails can't be used to jump the queue. Clicking the link twice has no extra effect.
